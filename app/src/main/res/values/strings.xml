@@ -5,7 +5,7 @@
     <string name="defolt_тame">Пользователь</string>
 
     <string name="input_pass">Введите пароль</string>
-    <integer name="com_vk_sdk_AppId">54841026</integer>
+    <integer name="com_vk_sdk_AppId">54841027</integer>
     <string name="add_pet">Добавить питомца</string>
     <string name="save">Сохранить</string>
     <string name="cancel">Отмена</string>
@@ -254,6 +254,10 @@
     <string name="no_pets_hint">Добавьте первого питомца — и здесь появятся его фото, прививки и записи к врачу</string>
     <string name="no_search_results_title">Ничего не найдено</string>
     <string name="vk_sign_in">Войти через VK</string>
+    <string name="vkid_sign_in">Войти через VK ID</string>
+    <string name="vkid_login_failed">Не удалось войти через VK ID</string>
+    <string name="vkid_login_failed_reason">Не удалось войти через VK ID: %1$s</string>
+    <string name="auth_cancelled">Вход отменён</string>
 
     <!-- Карточка питомца -->
     <string name="notes_label">Заметки</string>

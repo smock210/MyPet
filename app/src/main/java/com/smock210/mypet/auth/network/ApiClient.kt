@@ -10,13 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.HostnameVerifier
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
 /**
  * Единая точка доступа к Auth API (ANDROID_CLIENT.md §6).
@@ -98,9 +92,8 @@ object ApiClient {
             )
         }
 
-        if (BuildConfig.DEBUG && BuildConfig.AUTH_INSECURE_DEBUG_TLS) {
-            applyInsecureDebugTls(builder)
-        }
+        // В release это no-op; trust-all-код существует только в debug-варианте.
+        configureDebugTls(builder)
 
         return builder.build()
     }
@@ -131,23 +124,4 @@ object ApiClient {
             .build()
     }
 
-    /**
-     * ВРЕМЕННЫЙ debug-обход: сервер отдаёт самоподписанный истёкший
-     * сертификат, пока не выпущен валидный. Включается флагом
-     * `AUTH_INSECURE_DEBUG_TLS` в local.properties и в release не попадает
-     * (BuildConfig.DEBUG == false). Удалить после установки валидного серта.
-     */
-    private fun applyInsecureDebugTls(builder: OkHttpClient.Builder) {
-        val trustAll = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-        }
-        val sslContext = SSLContext.getInstance("TLS").apply {
-            init(null, arrayOf<TrustManager>(trustAll), SecureRandom())
-        }
-        builder.sslSocketFactory(sslContext.socketFactory, trustAll)
-        builder.hostnameVerifier(HostnameVerifier { _, _ -> true })
-        Log.w(TAG, "AUTH_INSECURE_DEBUG_TLS=true: проверка TLS-сертификата отключена (только debug!)")
-    }
 }

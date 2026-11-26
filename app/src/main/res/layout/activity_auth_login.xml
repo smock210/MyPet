@@ -85,6 +85,14 @@
             android:text="@string/vk_sign_in" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_vkid"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/vkid_sign_in" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_google"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"

@@ -254,6 +254,10 @@
     <string name="no_pets_hint">Add your first pet — photos, vaccinations and vet visits will show up here</string>
     <string name="no_search_results_title">Nothing found</string>
     <string name="vk_sign_in">Sign in with VK</string>
+    <string name="vkid_sign_in">Sign in with VK ID</string>
+    <string name="vkid_login_failed">VK ID sign-in failed</string>
+    <string name="vkid_login_failed_reason">VK ID sign-in failed: %1$s</string>
+    <string name="auth_cancelled">Sign-in cancelled</string>
 
     <!-- Pet card -->
     <string name="notes_label">Notes</string>

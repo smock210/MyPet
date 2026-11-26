@@ -28,7 +28,7 @@
 | `ToolsActivity` | Универсальный контейнер экранов: калькулятор кормления, экспорт данных, оценка состояния, карта клиник, диагностика VK. |
 | `NewPetAdapt` | Адаптер RecyclerView списка питомцев (`ListAdapter` + `DiffUtil`). |
 | `sqlClass/*` | Room-слой: `AppDatabase` (v6, миграции 1→6), сущности `PetData`, `Vaccination`, `VetVisit`, `PetPhoto`, `WeightRecord`; DAO `EmployeeDao` (insert возвращает id), `HealthDao`, `PetPhotoDao`, `WeightDao`. Есть Flow-варианты запросов. |
-| `ui/auth/*` | Способы входа: `AuthProvider` (общий интерфейс), `GoogleAuthProvider` (Google Sign-In), `HuaweiAuthProvider` (Huawei ID через OAuth 2.0/OIDC в браузере, PKCE S256, профиль из `id_token`), `AuthConfig` (учётные данные), `AuthProviders` — выбор провайдера по устройству. Эндпоинты Huawei: `oauth-login.cloud.huawei.com` (см. `/.well-known/openid-configuration`). |
+| `ui/auth/*` | Способы входа: `AuthProvider` (общий интерфейс), `LoginActivity` (email/пароль, VK ID через `VKID.instance.authorize` + `VKIDAuthCallback`, legacy VK), `GoogleAuthProvider` (Google Sign-In), `HuaweiAuthProvider` (Huawei ID через OAuth 2.0/OIDC в браузере, PKCE S256, профиль из `id_token`), `AuthConfig` (учётные данные), `AuthProviders` — выбор провайдера по устройству. Эндпоинты Huawei: `oauth-login.cloud.huawei.com` (см. `/.well-known/openid-configuration`). |
 | `auth/*` | Интеграция Auth API (`AUTH_API.md`, 06.11.2026): `AuthRepository` — единственная точка вызовов, `AuthValidation`, `AuthErrorText`; `auth/network/*` — Retrofit/OkHttp, DTO, `TokenStore` (`EncryptedSharedPreferences`), `AuthInterceptor` (Bearer), `TokenAuthenticator` (refresh при 401), `ApiClient` (таймауты, debug BASIC-логи, `sessionExpired`). |
 | `ui/auth/*Activity.kt` | Экраны Auth API: `LoginActivity`, `RegisterActivity`, `ProfileActivity`, `PasswordChangeActivity`, `PasswordResetActivity`, `PasswordResetConfirmActivity`. |
 | `viewmodel/PetViewModel` | AndroidViewModel со StateFlow (`pets`, `vaccinations`, `visits`, `photos`, `weights`), реактивно из Room; снапшот для Undo-удаления. |
@@ -53,7 +53,8 @@
 | Room | `2.6.1` |
 | Picasso | `2.8` |
 | ExifInterface | `1.3.7` (поворот фото при импорте перед пережатием) |
-| VK SDK | `4.1.0` (вход через VK, App ID 54841026 «Жизнь петомца», scope PHOTOS/EMAIL/PHONE) |
+| VK SDK | `4.1.0` (legacy: публикации на стену, App ID 54841026 «Жизнь петомца», scope PHOTOS/EMAIL/PHONE) |
+| VK ID SDK | `com.vk.id:vkid:2.7.3` + плагин `vkid.manifest.placeholders:1.1.0` (вход через VK ID, Nexus-репозитории) |
 | Auth API | Retrofit `2.11.0`, converter-gson `2.11.0`, OkHttp `4.12.0`, logging-interceptor `4.12.0` (URL — `BuildConfig.AUTH_BASE_URL`) |
 | Firebase Auth | отключён (выбран VK; класс FirebaseAuthHelper удалён) |
 | DataStore / security-crypto / Biometric | `1.1.6` / `1.1.0-alpha06` / `1.2.0-alpha05` |
@@ -79,6 +80,18 @@
 ./gradlew installDebug
 ```
 
+### Сборка (release, подписанная)
+
+```bash
+./gradlew assembleRelease
+# результат: app/build/outputs/apk/release/app-release.apk
+```
+
+Подпись читается из `keystore.properties` (в `.gitignore`):
+`storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
+Сам keystore (`keystore/mypet-release.jks`) тоже не коммитится — **сохраните его**,
+иначе обновления приложения будет невозможно подписать тем же ключом.
+
 ### Тесты
 
 ```bash
@@ -86,7 +99,14 @@
 ./gradlew connectedAndroidTest # instrumented tests (Espresso)
 ```
 
-> ⚠️ **Примечание**: Перед сборкой убедитесь, что `google-services.json` (Firebase) и `local.properties` (Android SDK) настроены корректно.
+> ⚠️ **Примечание**: Перед сборкой убедитесь, что `local.properties` (Android SDK,
+> `VK_APP_ID`, `VK_CLIENT_SECRET`, `AUTH_BASE_URL`) и `keystore.properties`
+> настроены корректно. `google-services.json` не используется (Firebase отключён).
+
+> 🔐 **Безопасность Huawei**: release-сборка должна быть подписана release-ключом,
+> а не debug-сертификатом. В манифесте `allowBackup=false`, `MainActivity` не exported,
+> `USE_EXACT_ALARM` не запрашивается, cleartext разрешён только для loopback Huawei ID.
+> Trust-all TLS (`AUTH_INSECURE_DEBUG_TLS`) существует только в debug-исходниках.
 
 ---
 
@@ -94,8 +114,8 @@
 
 ```
 MyPet-master/
-├── build.gradle              # Корневой buildscript (AGP, Kotlin, javax.inject)
-├── settings.gradle           # include ':app'
+├── build.gradle              # Корневой buildscript (AGP, Kotlin) + VKID manifest placeholders
+├── settings.gradle           # pluginManagement/dependencyResolutionManagement (Nexus VK ID), include ':app'
 ├── gradle.properties          # AndroidX, Jetifier, Kotlin code style
 ├── gradle/wrapper/
 │   └── gradle-wrapper.properties  # Gradle 7.4
@@ -135,6 +155,7 @@ MyPet-master/
 13. `maps/ClinicRepository` возвращает mock-данные клиник (демо), но их адреса геокодируются через `Geocoder` — реальный поиск по Places API требует ключа Google.
 15. **Авторизация VK**: ошибка «Invalid request: application is blocked» приходит от сервера VK — приложение 51420569 должно быть опубликовано (или тестовый аккаунт добавлен в разработчики), а в его настройках Android должны совпадать пакет `com.smock210.mypet` и SHA-1 подписи. Точные значения показывает экран «Диагностика VK».
 16. **Auth API — блокеры на сервере (06.11.2026)**: TLS-сертификат самоподписанный и просрочен (27.10.2025), SAN только `www.` → в debug временно включён `AUTH_INSECURE_DEBUG_TLS`; `GOOGLE_CLIENT_ID` на сервере — плейсхолдер (Google-вход вернёт `401`); эндпоинта Huawei нет; письма сброса не уходят (`EMAIL_BACKEND=console`, только `debug_code`). Подробно — `FIX_PLAN.md`, запись 06.11.2026.
+17. **Huawei security (26.11.2026)**: предупреждение на устройстве Huawei → release подписан release-ключом, `allowBackup=false`, `MainActivity exported=false`, `USE_EXACT_ALARM` убран, trust-all TLS только в debug. Sideload-APK всё равно может показывать предупреждение; полностью — только через AppGallery. Release-вход в Auth API требует валидного TLS-сертификата сервера. Подробно — `FIX_PLAN.md`, запись 26.11.2026.
 14. ~~Тест миграции Room не написан~~ — **исправлено**: `MigrationTest.kt` (3 теста) прогоняет `MIGRATION_4_5` и `MIGRATION_5_6` вручную через `SupportSQLiteOpenHelper`, без `exportSchema = true`.
 
 ---

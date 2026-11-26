@@ -5,6 +5,8 @@ import android.util.Log
 
 import com.google.android.material.color.DynamicColors
 import com.vk.api.sdk.VK
+import com.vk.id.VKID
+import java.util.Locale
 import com.vk.api.sdk.VKTokenExpiredHandler
 import com.yandex.mapkit.MapKitFactory
 
@@ -12,6 +14,17 @@ class VkApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // VK ID инициализация — должна произойти до любого использования VKID
+        try {
+            Log.d(TAG, "VKID: starting initialization...")
+            VKID.init(this)
+            Log.d(TAG, "VKID: init() completed successfully")
+            VKID.instance.setLocale(Locale("ru"))
+            Log.d(TAG, "VKID: locale set to ru")
+        } catch (e: Exception) {
+            Log.e(TAG, "VKID init failed", e)
+        }
 
         // Инициализация VK SDK 4.x выполняется автоматически провайдером
         // VKInitProvider из манифеста SDK (com.vk.api.sdk.internal.VKInitProvider).

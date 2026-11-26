@@ -14,6 +14,7 @@ import com.smock210.mypet.auth.network.RegisterResponse
 import com.smock210.mypet.auth.network.TokenStore
 import com.smock210.mypet.auth.network.UserDto
 import com.smock210.mypet.auth.network.VkLoginRequest
+import com.smock210.mypet.auth.network.VkidLoginRequest
 import com.smock210.mypet.security.SecurePreferencesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharedFlow
@@ -100,6 +101,20 @@ class AuthRepository(
         body.user ?: meInternal()
     }
 
+    /** Вход через VK ID: access token + user ID из VKID SDK → наш JWT. */
+    suspend fun loginWithVkid(accessToken: String, userId: String): UserDto = withContext(Dispatchers.IO) {
+        val response = api.loginVkid(VkidLoginRequest(accessToken, userId))
+        if (!response.isSuccessful) throw ApiErrors.from(response)
+        val body = response.body() ?: throw ApiErrors.from(response)
+        val access = body.access
+        val refresh = body.refresh
+        if (access.isNullOrBlank() || refresh.isNullOrBlank()) {
+            throw ApiErrors.from(response)
+        }
+        tokenStore.savePair(access, refresh)
+        body.user ?: meInternal()
+    }
+
     // ---------- Профиль ----------
 
     /** `GET /authApi/me/` (Bearer добавляет AuthInterceptor). */
@@ -121,7 +136,7 @@ class AuthRepository(
                 provider?.let { prefs.saveProfileProvider(it) }
                 val currentProvider = provider ?: prefs.getProfileProvider()
                 user.email?.takeIf { it.isNotBlank() }?.let { prefs.saveProfileEmail(it) }
-                if (currentProvider != "vk") {
+                if (currentProvider != "vk" && currentProvider != "vkid") {
                     user.displayName().takeIf { it.isNotBlank() }?.let { prefs.saveProfileName(it) }
                     if (provider != null) prefs.saveProfilePhoto("")
                 }

@@ -191,6 +191,7 @@ class MainActivity : AppCompatActivity(),
     /** Название провайдера авторизации для подписи в профиле. */
     private fun providerTitle(providerId: String): String = when (providerId) {
         "vk" -> "VK"
+        "vkid" -> "VK ID"
         "google" -> "Google"
         "huawei" -> "Huawei ID"
         "email" -> "E-mail"

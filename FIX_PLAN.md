@@ -734,3 +734,48 @@ java.lang.NoClassDefFoundError: Failed resolution of: Lcom/huawei/hms/utils/Chec
 **Проверки:** `assembleDebug` ✅, тесты **67/67** ✅. E2E на эмуляторе: регистрация → кнопка «Войти» исчезла, меню содержит «Выйти»/«Привязать ВК», Google/Huawei отсутствуют; после «Выйти» кнопка вернулась, меню содержит «Войти»/«Зарегистрироваться».
 
 **Требуется на сервере (для реальной привязки, а не только локальной сессии):** endpoint привязки VK к текущему аккаунту (например, `POST /authApi/link/vk/` с access token и VK-токеном) и хранение связей провайдеров. Контракт Auth API сейчас не менялся.
+
+### 26.11.2026 — VK ID SDK 2.7.3: Nexus, плагин placeholders, callback
+
+**Gradle:**
+- `settings.gradle`: в `pluginManagement` и `dependencyResolutionManagement` добавлены Nexus-репозитории `https://nexus-external.vkteam.ru/repository/maven/` и `.../vkid-sdk-android/`; устаревшие `artifactory-external...` не используются.
+- корневой `build.gradle`: применён плагин `vkid.manifest.placeholders` **1.1.0**, расширение `vkidManifestPlaceholders` настроено из `local.properties`:
+  - `vkidRedirectHost = "vk.ru"` (миграция с vk.com);
+  - `vkidRedirectScheme = "vk${VK_APP_ID}"` (для текущего ID — `vk54841027`);
+  - `vkidClientId`, `vkidClientSecret`.
+- `app/build.gradle`: плагин применён к модулю, ручной блок `manifestPlaceholders` удалён; зависимость `com.vk.id:vkid:2.7.3`.
+
+**Инициализация и вход:**
+- `VkApplication.onCreate()` → `VKID.init(this)` и `VKID.instance.setLocale(Locale("ru"))`.
+- `LoginActivity`: `VKIDAuthCallback` (`onAuth`, `onAuthCode`, `onFail`), вызов `VKID.instance.authorize(activity, callback, VKIDAuthParams)`.
+- `onAuth(AccessToken)` использует `token`, `userID`, `userData` (имя/фото/email); токен не логируется. `onFail` обрабатывает `VKIDAuthFail.Canceled` без ошибки и сбрасывает состояние кнопок.
+- `AuthRepository.loginWithVkid` отправляет токен в `POST /authApi/login/vkid/`.
+
+**Проверки:** merged-манифест содержит `VKIDClientID=54841027`, `VKIDClientSecret`, `VKIDRedirectHost=vk.ru`, `VKIDRedirectScheme=vk54841027`; `assembleDebug`/`assembleRelease` ✅, тесты **67/67** ✅; на эмуляторе кнопка «Войти через VK ID» открывает `com.vk.id.internal.auth.AuthActivity` и браузер (для полного входа нужен аккаунт VK/браузер).
+
+### 26.11.2026 — Безопасность Huawei: release-подпись и манифест
+
+**Симптом:** на устройстве Huawei при установке приложения появляется предупреждение, что приложение не соответствует требованиям безопасности Huawei.
+
+**Найденные причины:**
+- release APK был **неподписанным** (`app-release-unsigned.apk`), а debug APK подписан отладочным сертификатом `CN=Android Debug` — Huawei помечает такие сборки как тестовые/недоверенные;
+- `android:allowBackup="true"` — профиль и данные попадали в резервное копирование;
+- `MainActivity` был `android:exported="true"` без intent-filter;
+- запрашивалось `USE_EXACT_ALARM` (разрешение для приложений-будильников, повышенный риск);
+- debug-вариант содержал trust-all `X509TrustManager` (`AUTH_INSECURE_DEBUG_TLS=true`);
+- loopback Huawei ID (`http://127.0.0.1:8765`) не был описан явной сетевой политикой.
+
+**Что изменено:**
+- `AndroidManifest.xml`: `allowBackup=false`, `fullBackupContent=false`, `dataExtractionRules`, `usesCleartextTraffic=false`, `networkSecurityConfig`; `MainActivity exported=false`; удалено `USE_EXACT_ALARM` (оставлен `SCHEDULE_EXACT_ALARM`, код уже откатывается на неточный будильник).
+- `res/xml/network_security_config.xml`: HTTPS-only, cleartext разрешён только для `localhost`/`127.0.0.1` (Huawei ID loopback).
+- `res/xml/data_extraction_rules.xml`: запрет cloud backup/device transfer для prefs/db/files.
+- trust-all TLS вынесен в `app/src/debug/java/.../DebugTls.kt`; в release — no-op, в release DEX trust-all-кода нет.
+- release-подпись: `keystore.properties` + `keystore/mypet-release.jks` (оба в `.gitignore`), `signingConfigs.release`; собран `app-release.apk`, проверен `apksigner`/`zipalign`.
+
+**Проверки:** `assembleDebug`, `assembleRelease`, тесты **67/67** ✅; `apksigner verify` — подпись `CN=LifePet`; `zipalign -c` — OK; release установлен на эмулятор и запускается; в release нет `USE_EXACT_ALARM`, `allowBackup=false`, `MainActivity exported=false`.
+
+**Важно:**
+- APK, установленный вручную (sideload), Huawei может предупреждать и после этих исправлений — полностью убрать предупреждение можно публикацией в AppGallery или добавлением источника в доверенные.
+- Release-сборка ходит в Auth API только по валидному TLS; текущий сертификат сервера самоподписанный/истёк, поэтому вход в release не заработает до выпуска валидного сертификата. Debug-обход TLS остаётся только в debug.
+- `keystore.properties` и `*.jks` не коммитятся; ключ нужно сохранить — без него нельзя обновлять приложение.
+- Huawei ID не удалялся (по решению пользователя); client_secret в веб-входе и loopback — потенциальные замечания AppGallery. При повторном предупреждении стоит перейти на нативный HMS или вынести обмен code→token на сервер.

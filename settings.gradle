@@ -1,2 +1,25 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+        // VK ID SDK 2.7.x публикуется в Nexus (artifactory-external больше не используется)
+        maven { url 'https://nexus-external.vkteam.ru/repository/maven/' }
+        maven { url 'https://nexus-external.vkteam.ru/repository/vkid-sdk-android/' }
+    }
+}
+
+dependencyResolutionManagement {
+    // Репозитории из root build.gradle (allprojects) имеют приоритет;
+    // блок продублирован, чтобы зависимости VK ID резолвились и без них.
+    repositoriesMode.set(org.gradle.api.initialization.resolve.RepositoriesMode.PREFER_PROJECT)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://nexus-external.vkteam.ru/repository/maven/' }
+        maven { url 'https://nexus-external.vkteam.ru/repository/vkid-sdk-android/' }
+    }
+}
+
 include ':app'
 rootProject.name = "MyPet"

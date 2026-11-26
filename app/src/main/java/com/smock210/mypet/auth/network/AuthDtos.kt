@@ -17,6 +17,8 @@ data class GoogleLoginRequest(val id_token: String)
 
 data class VkLoginRequest(val access_token: String)
 
+data class VkidLoginRequest(val access_token: String, val user_id: String)
+
 data class RefreshRequest(val refresh: String)
 
 data class LogoutRequest(val refresh: String)

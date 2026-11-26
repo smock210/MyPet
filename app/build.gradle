@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
     id 'kotlin-android'
     id 'kotlin-kapt'
+    // Генерирует VKIDClientID/VKIDClientSecret/VKIDRedirect* в манифесте.
+    // Расширение vkidManifestPlaceholders настраивается в root build.gradle.
+    id 'vkid.manifest.placeholders'
 }
 
 // Секреты приложения VK (сервисный ключ) берём из local.properties —
@@ -29,9 +32,28 @@ def authInsecureDebugTls = localProps.getProperty('AUTH_INSECURE_DEBUG_TLS', 'fa
 // а не в репозитории.
 def mapkitApiKey = localProps.getProperty('MAPKIT_API_KEY', '')
 
+// Release-подпись: keystore.properties лежит рядом с local.properties
+// и не коммитится. Без файла release собирается неподписанным (как раньше).
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     compileSdk 35
     namespace "com.smock210.mypet"
+
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file(keystoreProps.getProperty('storeFile'))
+                storePassword keystoreProps.getProperty('storePassword')
+                keyAlias keystoreProps.getProperty('keyAlias')
+                keyPassword keystoreProps.getProperty('keyPassword')
+            }
+        }
+    }
 
     buildFeatures {
         viewBinding true
@@ -64,6 +86,11 @@ android {
             buildConfigField "boolean", "AUTH_INSECURE_DEBUG_TLS", "${authInsecureDebugTls}"
         }
         release {
+            // Release всегда неотлаживаемый; подпись — из keystore.properties.
+            debuggable false
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             buildConfigField "String", "VK_SERVICE_KEY", "\"\""
@@ -118,9 +145,12 @@ dependencies {
 
     implementation 'androidx.multidex:multidex:2.0.1'
 
-    // VK SDK 4.x
+    // VK SDK 4.x (legacy — для публикаций на стену)
     implementation 'com.vk:android-sdk-core:4.1.0'
     implementation 'com.vk:android-sdk-api:4.1.0'
+
+    // VK ID (VKID) SDK 2.7.3 — современный способ входа через VK
+    implementation 'com.vk.id:vkid:2.7.3'
 
     // Testing
     testImplementation 'junit:junit:4.13.2'

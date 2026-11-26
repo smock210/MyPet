@@ -46,7 +46,15 @@
 - Тесты: `AuthValidationTest`, `ApiErrorsTest`, `AuthApiFlowTest` (MockWebServer) — 60/60
 - Главный экран: после входа кнопка «Войти» скрыта, выход — в меню ⋮;
   там же «Привязать ВК» (локальная сессия VK SDK), пункты Google/Huawei убраны
-- Журнал и список требований к серверу — `FIX_PLAN.md`, запись от 06.11.2026
+- VK ID SDK 2.7.3: Nexus-репозитории в `settings.gradle`, плагин
+  `vkid.manifest.placeholders` 1.1.0, `VKID.init` в `VkApplication`,
+  вход через `VKID.instance.authorize` + `VKIDAuthCallback`
+- Безопасность Huawei: release подписывается `keystore.properties`
+  (gitignored), `allowBackup=false`, `MainActivity` не exported,
+  `USE_EXACT_ALARM` удалён, trust-all TLS только в debug, явная
+  `network_security_config` (HTTPS + loopback Huawei ID)
+- Журнал и список требований к серверу — `FIX_PLAN.md`, записи от 06.11.2026
+  и 26.11.2026
 
 ---
 
