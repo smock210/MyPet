@@ -24,10 +24,6 @@
         android:title="@string/auth_logout"
         app:showAsAction="never" />
     <item
-        android:id="@+id/menu_link_vk"
-        android:title="@string/auth_link_vk"
-        app:showAsAction="never" />
-    <item
         android:id="@+id/menu_feeding_calc"
         android:title="@string/feeding_calc_title"
         app:showAsAction="never" />

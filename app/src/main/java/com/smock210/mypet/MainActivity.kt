@@ -33,8 +33,6 @@ import com.smock210.mypet.ui.auth.RegisterActivity
 import com.smock210.mypet.viewmodel.PetViewModel
 import com.squareup.picasso.Picasso
 import com.vk.api.sdk.VK
-import com.vk.api.sdk.auth.VKAuthenticationResult
-import com.vk.api.sdk.auth.VKScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,30 +64,6 @@ class MainActivity : AppCompatActivity(),
     ) {
         requestUsers()
         invalidateOptionsMenu()
-    }
-
-    /**
-     * Привязка VK к текущему аккаунту: авторизуем VK SDK локально.
-     * Это включает публикацию на стену; серверный Auth API привязку
-     * VK к email-аккаунту пока не поддерживает.
-     */
-    private val vkLinkLauncher = VK.login(this) { result ->
-        when (result) {
-            is VKAuthenticationResult.Success -> {
-                Toast.makeText(this, R.string.auth_vk_linked, Toast.LENGTH_SHORT).show()
-                invalidateOptionsMenu()
-            }
-            is VKAuthenticationResult.Failed -> {
-                val reason = result.exception.authError
-                    ?: result.exception.message
-                    ?: getString(R.string.vk_login_failed)
-                Toast.makeText(
-                    this,
-                    getString(R.string.vk_login_failed_reason, reason),
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -310,12 +284,14 @@ class MainActivity : AppCompatActivity(),
         menuInflater.inflate(R.menu.title_menu, menu)
 
         // «Войти/Зарегистрироваться» — только без сессии; после входа
-        // в меню остаются «Выйти» и «Привязать ВК».
+        // в меню остаётся «Выйти».
         val signedIn = isSignedIn()
         menu.findItem(R.id.menu_vhod)?.isVisible = !signedIn
         menu.findItem(R.id.menu_registr)?.isVisible = !signedIn
         menu.findItem(R.id.menu_logout)?.isVisible = signedIn
-        menu.findItem(R.id.menu_link_vk)?.isVisible = signedIn
+        // Диагностика содержит поля для client secret и ручную настройку
+        // провайдеров — в release она не должна быть доступна пользователям.
+        menu.findItem(R.id.menu_vk_diagnostics)?.isVisible = BuildConfig.DEBUG
 
         // Поиск по списку питомцев (FIX_PLAN.md, 6.2)
         val searchItem = menu.findItem(R.id.menu_search)
@@ -353,7 +329,6 @@ class MainActivity : AppCompatActivity(),
                 accountLauncher.launch(Intent(this, RegisterActivity::class.java))
             }
             R.id.menu_logout -> logout()
-            R.id.menu_link_vk -> linkVk()
             R.id.menu_add_pet -> {
                 val intent = Intent(this, AddPetActivity::class.java)
                 startActivity(intent)
@@ -405,15 +380,6 @@ class MainActivity : AppCompatActivity(),
             invalidateOptionsMenu()
             Toast.makeText(this@MainActivity, R.string.not_signed_in, Toast.LENGTH_SHORT).show()
         }
-    }
-
-    /** Привязка VK: локальная авторизация VK SDK (для публикаций на стену). */
-    private fun linkVk() {
-        if (VK.isLoggedIn()) {
-            Toast.makeText(this, R.string.auth_vk_already_linked, Toast.LENGTH_SHORT).show()
-            return
-        }
-        vkLinkLauncher.launch(arrayListOf(VKScope.EMAIL))
     }
 
     /** Циклически меняет тему: системная → светлая → тёмная. */

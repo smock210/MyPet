@@ -10,16 +10,13 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.android.material.snackbar.Snackbar
+import com.smock210.mypet.BuildConfig
 import com.smock210.mypet.R
 import com.smock210.mypet.auth.AuthErrorText
 import com.smock210.mypet.auth.AuthRepository
 import com.smock210.mypet.auth.AuthValidation
 import com.smock210.mypet.databinding.ActivityAuthLoginBinding
-import com.smock210.mypet.requests.VKUsersCommand
 import com.smock210.mypet.security.SecurePreferencesManager
-import com.vk.api.sdk.VK
-import com.vk.api.sdk.auth.VKAuthenticationResult
-import com.vk.api.sdk.auth.VKScope
 import com.vk.id.VKID
 import com.vk.id.AccessToken
 import com.vk.id.VKIDAuthFail
@@ -35,7 +32,7 @@ import kotlinx.coroutines.withContext
  * Вход в аккаунт Auth API (AUTH_API.md).
  *
  * - email + пароль → `POST /authApi/login/`;
- * - VK → access token из VK SDK → `POST /authApi/login/vk/`;
+ * - VK ID → ID token → `POST /authApi/login/vk/`;
  * - Google → ID token → `POST /authApi/login/google/` (нужен Web Client ID,
  *   иначе показывается понятная ошибка — §7);
  * - Huawei ID → локальный вход, вне Auth API (сервис не поддерживает Huawei);
@@ -89,7 +86,7 @@ class LoginActivity : AppCompatActivity() {
      */
     private val vkidAuthCallback = object : VKIDAuthCallback {
         override fun onAuth(token: AccessToken) {
-            Log.d("VKID", "onAuth: userID=${token.userID}")
+            if (BuildConfig.DEBUG) Log.d("VKID", "onAuth: userID=${token.userID}")
             completeVkidLogin(token)
         }
 
@@ -103,18 +100,6 @@ class LoginActivity : AppCompatActivity() {
             if (error is VKIDAuthFail.Canceled) return
             val reason = error.description ?: error.javaClass.simpleName
             showError(getString(R.string.vkid_login_failed_reason, reason))
-        }
-    }
-
-    private val vkLauncher = VK.login(this) { result ->
-        when (result) {
-            is VKAuthenticationResult.Success -> completeVkLogin(result.token.accessToken)
-            is VKAuthenticationResult.Failed -> {
-                val reason = result.exception.authError
-                    ?: result.exception.message
-                    ?: getString(R.string.vk_login_failed)
-                showError(getString(R.string.vk_login_failed_reason, reason))
-            }
         }
     }
 
@@ -154,7 +139,6 @@ class LoginActivity : AppCompatActivity() {
         binding.btnForgot.setOnClickListener {
             startActivity(Intent(this, PasswordResetActivity::class.java))
         }
-        binding.btnVk.setOnClickListener { vkLauncher.launch(arrayListOf(VKScope.EMAIL)) }
         binding.btnVkid.setOnClickListener { startVkidLogin() }
         binding.btnGoogle.setOnClickListener { startGoogleLogin() }
         binding.btnHuawei.setOnClickListener { startHuaweiLogin() }
@@ -202,26 +186,36 @@ class LoginActivity : AppCompatActivity() {
         setBusy(true)
         try {
             val params = VKIDAuthParams.Builder()
-                .apply { scopes = setOf("me", "email") }
+                .apply { scopes = setOf("email") }
                 .build()
             // Activity — LifecycleOwner: SDK сам отвяжет callback при уничтожении.
             VKID.instance.authorize(this@LoginActivity, vkidAuthCallback, params)
         } catch (e: Exception) {
             setBusy(false)
-            showError(getString(R.string.vkid_login_failed, e.message))
+            showError(getString(R.string.vkid_login_failed_reason, e.message ?: "unknown"))
         }
     }
 
     /**
-     * Отправляет VK ID access token в Auth API (`/authApi/login/vkid/`).
-     * Имя/фото/email из `userData` кэшируем локально — сервер может
-     * вернуть только username, а шапке нужны человеческие данные.
+     * Отправляет VK ID ID token в Auth API (`/authApi/login/vk/`).
+     *
+     * VK ID SDK 2.x выдаёт access token для API VK ID (`id.vk.ru`), который
+     * не принимается `api.vk.com/method/users.get`. Поэтому сервер проверяет
+     * `id_token` (JWT) публичным ключом VK; `access_token` уходит как fallback
+     * для legacy VK SDK. Имя/фото/email из `userData` кэшируем локально —
+     * сервер может вернуть только username, а шапке нужны человеческие данные.
      */
     private fun completeVkidLogin(token: AccessToken) {
+        val idToken = token.idToken
+        if (idToken.isNullOrBlank()) {
+            setBusy(false)
+            showError(getString(R.string.vkid_id_token_missing))
+            return
+        }
         setBusy(true)
         lifecycleScope.launch {
             try {
-                repo.loginWithVkid(token.token, token.userID.toString())
+                repo.loginWithVkid(accessToken = token.token, idToken = idToken)
                 repo.refreshProfile(provider = "vkid")
 
                 val user = token.userData
@@ -234,34 +228,6 @@ class LoginActivity : AppCompatActivity() {
                     if (!photo.isNullOrBlank()) securePrefs.saveProfilePhoto(photo)
                     user.email?.takeIf { it.isNotBlank() }
                         ?.let { securePrefs.saveProfileEmail(it) }
-                }
-                finishSuccess()
-            } catch (t: Throwable) {
-                setBusy(false)
-                showError(AuthErrorText.of(this@LoginActivity, t))
-            }
-        }
-    }
-
-    // ---------- VK ----------
-
-    private fun completeVkLogin(accessToken: String) {
-        setBusy(true)
-        lifecycleScope.launch {
-            try {
-                repo.loginWithVk(accessToken)
-                repo.refreshProfile(provider = "vk")
-                // Имя/фото из VK — красивее, чем username на сервере
-                val vkUser = withContext(Dispatchers.IO) {
-                    runCatching { VK.executeSync(VKUsersCommand()) }.getOrNull()?.firstOrNull()
-                }
-                if (vkUser != null) {
-                    withContext(Dispatchers.IO) {
-                        val fullName = "${vkUser.firstName} ${vkUser.lastName}".trim()
-                        securePrefs.saveProfileName(fullName)
-                        securePrefs.saveProfilePhoto(vkUser.photo.orEmpty())
-                        securePrefs.saveUserId(vkUser.id)
-                    }
                 }
                 finishSuccess()
             } catch (t: Throwable) {
@@ -354,7 +320,6 @@ class LoginActivity : AppCompatActivity() {
         binding.progress.visibility = if (value) View.VISIBLE else View.GONE
         binding.btnLogin.isEnabled = !value
         binding.btnRegister.isEnabled = !value
-        binding.btnVk.isEnabled = !value
         binding.btnVkid.isEnabled = !value
         binding.btnGoogle.isEnabled = !value
         binding.btnHuawei.isEnabled = !value

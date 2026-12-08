@@ -49,7 +49,6 @@
     <string name="export_error">❌ Ошибка сохранения</string>
     <string name="export_permission_denied">Нет разрешения на запись файла</string>
     <string name="health_scale_title">Оценка состояния</string>
-    <string name="vk_login_failed">Не удалось войти через VK</string>
     <string name="vk_already_logged_in">Вы уже вошли через VK</string>
     <string name="vk_profile_error">Не удалось загрузить профиль VK</string>
     <string name="toggle_theme">Сменить тему</string>
@@ -184,7 +183,6 @@
     <string name="vk_diag_not_logged_in">не выполнен вход</string>
     <string name="vk_diag_hint">В настройках приложения VK (vk.com/apps?act=manage) укажите: тип Standalone, имя пакета как «Имя пакета для Android», SHA-1 отпечаток выше — в «Сертификат для Android», и activity com.smock210.mypet.MainActivity. Если приложение в режиме разработки — добавьте тестовый аккаунт в «Разработчики».</string>
     <string name="vk_diagnostics_title_menu">Диагностика входа</string>
-    <string name="vk_login_failed_reason">Не удалось войти через VK: %1$s</string>
 
     <string name="vk_diag_remote_title">Настройки приложения в кабинете VK:</string>
     <string name="vk_diag_remote_type">Тип: %1$s</string>
@@ -253,10 +251,10 @@
     <string name="no_pets_title">Пока нет питомцев</string>
     <string name="no_pets_hint">Добавьте первого питомца — и здесь появятся его фото, прививки и записи к врачу</string>
     <string name="no_search_results_title">Ничего не найдено</string>
-    <string name="vk_sign_in">Войти через VK</string>
     <string name="vkid_sign_in">Войти через VK ID</string>
     <string name="vkid_login_failed">Не удалось войти через VK ID</string>
     <string name="vkid_login_failed_reason">Не удалось войти через VK ID: %1$s</string>
+    <string name="vkid_id_token_missing">VK ID не выдал ID token — обновите приложение VK или войдите другим способом</string>
     <string name="auth_cancelled">Вход отменён</string>
 
     <!-- Карточка питомца -->
@@ -314,9 +312,6 @@
     <string name="auth_profile_last_name">Фамилия</string>
     <string name="auth_change_password">Сменить пароль</string>
     <string name="auth_logout">Выйти</string>
-    <string name="auth_link_vk">Привязать ВК</string>
-    <string name="auth_vk_linked">ВК привязан</string>
-    <string name="auth_vk_already_linked">ВК уже привязан</string>
     <string name="auth_password_changed">Пароль изменён — войдите заново</string>
 
     <!-- Auth API: сброс пароля (два шага) -->

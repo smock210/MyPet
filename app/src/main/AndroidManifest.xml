@@ -115,18 +115,11 @@
             android:exported="false"
             android:theme="@style/Theme.MyPet.NoActionBar" />
 
-        <!-- VK ID OAuth redirect activity -->
-        <activity
-            android:name="com.vk.id.auth.VKIDRedirectActivity"
-            android:exported="true"
-            android:theme="@style/Theme.MyPet.NoActionBar">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="vk54841027" />
-            </intent-filter>
-        </activity>
+        <!-- VK ID redirect обрабатывает activity самого SDK 2.x
+             (com.vk.id.internal.auth.RedirectUriReceiverActivity, схемы
+             vk<client_id>://vk.ru). Собственный VKIDRedirectActivity не нужен:
+             такого класса в SDK нет, а лишний exported-фильтр перехватывал
+             redirect и ронял возврат из VK ID. -->
     </application>
 
 </manifest>

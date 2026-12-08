@@ -49,7 +49,6 @@
     <string name="export_error">❌ Save failed</string>
     <string name="export_permission_denied">No permission to write the file</string>
     <string name="health_scale_title">Health assessment</string>
-    <string name="vk_login_failed">VK login failed</string>
     <string name="vk_already_logged_in">You are already logged in via VK</string>
     <string name="vk_profile_error">Could not load VK profile</string>
     <string name="toggle_theme">Change theme</string>
@@ -184,7 +183,6 @@
     <string name="vk_diag_not_logged_in">not logged in</string>
     <string name="vk_diag_hint">In the VK app settings (vk.com/apps?act=manage) set: Standalone type, package name as “Android package name”, the SHA-1 above as “Android certificate fingerprint”, and activity com.smock210.mypet.MainActivity. If the app is in development mode, add the test account as a developer.</string>
     <string name="vk_diagnostics_title_menu">Sign-in diagnostics</string>
-    <string name="vk_login_failed_reason">VK login failed: %1$s</string>
 
     <string name="vk_diag_remote_title">VK app settings:</string>
     <string name="vk_diag_remote_type">Type: %1$s</string>
@@ -253,10 +251,10 @@
     <string name="no_pets_title">No pets yet</string>
     <string name="no_pets_hint">Add your first pet — photos, vaccinations and vet visits will show up here</string>
     <string name="no_search_results_title">Nothing found</string>
-    <string name="vk_sign_in">Sign in with VK</string>
     <string name="vkid_sign_in">Sign in with VK ID</string>
     <string name="vkid_login_failed">VK ID sign-in failed</string>
     <string name="vkid_login_failed_reason">VK ID sign-in failed: %1$s</string>
+    <string name="vkid_id_token_missing">VK ID did not return an ID token — update the VK app or sign in another way</string>
     <string name="auth_cancelled">Sign-in cancelled</string>
 
     <!-- Pet card -->
@@ -314,9 +312,6 @@
     <string name="auth_profile_last_name">Last name</string>
     <string name="auth_change_password">Change password</string>
     <string name="auth_logout">Sign out</string>
-    <string name="auth_link_vk">Link VK</string>
-    <string name="auth_vk_linked">VK linked</string>
-    <string name="auth_vk_already_linked">VK is already linked</string>
     <string name="auth_password_changed">Password changed — please sign in again</string>
 
     <!-- Auth API: password reset (two steps) -->

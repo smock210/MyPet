@@ -116,6 +116,7 @@ class ClinicRepository(private val context: Context) {
         return fine || coarse
     }
 
+    @SuppressLint("MissingPermission")
     private fun lastKnownPoint(): GeoPoint? {
         return enabledProviders()
             .mapNotNull { provider ->

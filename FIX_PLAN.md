@@ -749,7 +749,9 @@ java.lang.NoClassDefFoundError: Failed resolution of: Lcom/huawei/hms/utils/Chec
 - `VkApplication.onCreate()` → `VKID.init(this)` и `VKID.instance.setLocale(Locale("ru"))`.
 - `LoginActivity`: `VKIDAuthCallback` (`onAuth`, `onAuthCode`, `onFail`), вызов `VKID.instance.authorize(activity, callback, VKIDAuthParams)`.
 - `onAuth(AccessToken)` использует `token`, `userID`, `userData` (имя/фото/email); токен не логируется. `onFail` обрабатывает `VKIDAuthFail.Canceled` без ошибки и сбрасывает состояние кнопок.
-- `AuthRepository.loginWithVkid` отправляет токен в `POST /authApi/login/vkid/`.
+- `AuthRepository.loginWithVkid` отправляет токен в `POST /authApi/login/vk/`:
+  отдельного `/login/vkid/` на сервере нет (404), а VK ID выдаёт обычный
+  VK access token, который сервер валидирует через `api.vk.com/method/users.get`.
 
 **Проверки:** merged-манифест содержит `VKIDClientID=54841027`, `VKIDClientSecret`, `VKIDRedirectHost=vk.ru`, `VKIDRedirectScheme=vk54841027`; `assembleDebug`/`assembleRelease` ✅, тесты **67/67** ✅; на эмуляторе кнопка «Войти через VK ID» открывает `com.vk.id.internal.auth.AuthActivity` и браузер (для полного входа нужен аккаунт VK/браузер).
 
@@ -779,3 +781,89 @@ java.lang.NoClassDefFoundError: Failed resolution of: Lcom/huawei/hms/utils/Chec
 - Release-сборка ходит в Auth API только по валидному TLS; текущий сертификат сервера самоподписанный/истёк, поэтому вход в release не заработает до выпуска валидного сертификата. Debug-обход TLS остаётся только в debug.
 - `keystore.properties` и `*.jks` не коммитятся; ключ нужно сохранить — без него нельзя обновлять приложение.
 - Huawei ID не удалялся (по решению пользователя); client_secret в веб-входе и loopback — потенциальные замечания AppGallery. При повторном предупреждении стоит перейти на нативный HMS или вынести обмен code→token на сервер.
+
+### 26.11.2026 — VK ID: 404 на `/authApi/login/vkid/`
+
+**Симптом:** после успешного `onAuth` VK ID (`userID=573770298`) приложение получало `404` на `POST /authApi/login/vkid/`.
+
+**Причина:** такого эндпоинта нет ни в контракте `AUTH_API.md`, ни на сервере. Проверено запросами: `/authApi/login/vk/` с фиктивным токеном отвечает `401 {"error":"Invalid VK token"}`, а `/authApi/login/vkid/` — `404`.
+
+**Решение:** клиент использует документированный `POST /authApi/login/vk/` (сервер сам валидирует токен через `api.vk.com/method/users.get`). VK ID выдаёт обычный VK access token, поэтому отдельный endpoint не нужен. Удалены `loginVkid`/`VkidLoginRequest`; `AuthRepository.loginWithVkid(accessToken)` вызывает `loginVk`.
+
+**Проверки:** `assembleDebug`/`assembleRelease` ✅, тесты **67/67** ✅; серверный probe подтверждает `401` на `/login/vk/` и `404` на `/login/vkid/`.
+
+**Если позже понадобится отдельный endpoint:** добавить его на сервер и вернуть вызов в клиенте; сейчас контракт не менялся.
+
+### 01.12.2026 — VK ID: причина `401 Invalid VK token` и переход на `id_token`
+
+**Симптом:** после `onAuth` приложение получало `401 {"error":"Invalid VK token"}` на `POST /authApi/login/vk/`.
+
+**Причина:** VK ID SDK 2.x выдаёт **два** токена — access token для API VK ID (`id.vk.ru/oauth2/*`) и ID token (JWT, `AccessToken.idToken`). Сервер проверял access token через `api.vk.com/method/users.get`, который токены VK ID не принимает.
+
+**Что изменено (клиент):**
+- `AuthDtos.kt`: `VkLoginRequest(access_token: String? = null, id_token: String? = null)`.
+- `AuthRepository.loginWithVkid(accessToken, idToken)`: отправляет оба, сервер предпочитает `id_token`.
+- `LoginActivity.completeVkidLogin`: берёт `token.idToken`; если его нет — понятная ошибка `vkid_id_token_missing` (не отправляет заведомо невалидный запрос).
+- Скоупы VK ID: `setOf("me", "email")` → `setOf("email")` (`me` — не скоуп VK, приложение падало бы на экране согласия).
+
+**Что изменено (сервер, `~/Downloads/authAndroid`):**
+- `authApi/social.py`: `verify_vk_id_token` — проверка JWT (RS256) публичным ключом VK ID с контролем `exp`, `iis=VK`, `jti=21`, `app=VK_ID_CLIENT_ID`; при неудаче — fallback `POST https://id.vk.ru/oauth2/public_info`.
+- `authApi/views.py`: `VKLoginView` принимает `id_token` (VK ID) или `access_token` (legacy VK SDK).
+- `authAndroid/settings.py`: `VK_ID_CLIENT_ID` (env, дефолт `54841027`).
+- `AUTH_API.md`: контракт `/authApi/login/vk/` обновлён.
+- Пересобран `authAndroid_deploy.tar.gz` (включает `0003_passwordresetcode`).
+
+**Проверки:** клиент — `compileDebugKotlin` ✅, `assembleDebug`, тесты **67/67** ✅; сервер — `py_compile` ✅, юнит-проверка `verify_vk_id_token` на локально подписанных JWT: валидный → `user_id`, чужая подпись/`iis`/`app`/`jti`/`exp`/garbage → отказ, fallback на `public_info` вызывается только при несошедшейся подписи.
+
+**Деплой (08.12.2026):** сервер `auth.lemniscatasaa.ru` обновлён по FTP (`/authAndroid`): `authApi/social.py`, `authApi/views.py`, `authAndroid/settings.py`, `AUTH_API.md`; размеры файлов совпали с локальными байт-в-байт, Passenger перезапущен через `tmp/restart.txt`. Проверки HTTP: `{"id_token":"..."}` → `401 {"error":"Invalid VK token"}` (раньше `400 access_token is required`), пустое тело → `400 id_token or access_token is required`; в `debug.log` нет traceback. Время ответа ~0,15–0,25 с подтверждает, что fallback реально ходит на `id.vk.ru`.
+
+**Осталось:** проверить реальный вход VK ID на устройстве; после успешного `200` — закоммитить.
+
+**Безопасность:** после деплоя удалены публичные PHP-хелперы (`up_c4a1.php`, `diag_f2b8.php`) — они позволяли писать файлы на сервер по ключу из исходника. Проверено: оба URL отдают `404`.
+
+
+### 08.12.2026 — VK ID: удалены legacy-вход через VK и «Привязать ВК»
+
+**Задача:** оставить в приложении только вход через VK ID; убрать legacy-вход через VK SDK и пункт меню «Привязать ВК».
+
+**Что изменено:**
+- `LoginActivity`: удалены `vkLauncher` (VK SDK `VK.login`), `completeVkLogin`, импорты `com.vk.api.sdk.*`; кнопка `btn_vk` удалена из `activity_auth_login.xml`, у `btn_vkid` отступ 12dp.
+- `MainActivity`: удалены пункт `menu_link_vk`, `vkLinkLauncher` и `linkVk()`; из меню убран `R.id.menu_link_vk`; остался только «Выйти» (он по-прежнему сбрасывает и локальную VK-сессию).
+- `title_menu.xml`: удалён `menu_link_vk`.
+- Строки ru/en: удалены `vk_sign_in`, `vk_login_failed`, `vk_login_failed_reason`, `auth_link_vk`, `auth_vk_linked`, `auth_vk_already_linked`.
+- `AuthRepository.loginWithVk` оставлен: серверный контракт `/login/vk/` поддерживает legacy `access_token`, метод покрыт тестом, но из UI недоступен.
+
+**Следствие:** публикация на стену VK (`MainDetailActivity.postToVk`) требует legacy-сессии VK SDK, создать которую теперь нельзя, — кнопка будет показывать «войдите в VK». Если публикация не нужна, её стоит удалить отдельным этапом.
+
+**Проверки:** `assembleDebug` ✅, тесты **67/67** ✅.
+
+### 08.12.2026 — Аудит безопасности: закрыты публичные утечки и правки клиента
+
+**Найдено (критично, сервер):**
+- `GET /authAndroid/authAndroid/__pycache__/settings.cpython-38.pyc` (и `-39`) → `200`: `SECRET_KEY`, логин/пароль/имя БД, client id'ы. SimpleJWT использует `SIGNING_KEY = SECRET_KEY` (HS256), т.е. по утёкшему ключу можно подделать JWT любого пользователя.
+- `GET /authAndroid/debug.log` (2,5 МБ) → `200`: SQL-аргументы, 26 pbkdf2-хэшей паролей, реальные email, 56 записей refresh-токенов, внутренние пути.
+- `DEBUG = True` на проде (подтверждено отладочной 404-страницей): в `password/reset/` возвращался `debug_code` — захват аккаунта по email; traceback и URLconf в ошибках.
+- Публично лежали `PLAN.md`, `ANDROID_CLIENT.md`, `requirements.txt`, `Procfile`, `django_sso-master.zip`, `__pycache__` в корне.
+
+**Исправлено (сервер, по FTP):**
+- `DEBUG` вынесен в env `DJANGO_DEBUG`, по умолчанию `False`; `TEMPLATE_DEBUG = False`.
+- `SECRET_KEY` ротирован (env `DJANGO_SECRET_KEY` + новый fallback) — все ранее выданные JWT недействительны.
+- `LOGGING`: убран `FileHandler` в document root, остался только console (stderr) с уровня `WARNING`; логгеры `django`/`authApi` — `INFO`, SQL-аргументы больше не пишутся.
+- `social.py`: привязка по email только при `email_verified is True` (`None` = не подтверждён) — закрывает захват аккаунта провайдером без подтверждённого email.
+- Удалены `debug.log`, все `*.pyc` (root, `authApi`, `authAndroid`), `PLAN.md`, `ANDROID_CLIENT.md`, `requirements.txt`, `Procfile`, `django_sso-master.zip`, корневой `restart.txt`.
+- Добавлены `/.htaccess` и `/authAndroid/.htaccess`: запрет `*.pyc/*.pyo/*.log/*.md/*.zip/*.bak/...`, `__pycache__`, `.git`, `.env`, `requirements.txt`, `Options -Indexes`.
+- Passenger перезапущен. Проверено: `/` → `200`; все бывшие публичные URL → `403`; 404 без debug-разметки; `/authApi/login/vk/` с мусорным `id_token` → `401 Invalid VK token`.
+
+**Исправлено (клиент):**
+- Удалён фантомный `com.vk.id.auth.VKIDRedirectActivity` из манифеста: в SDK 2.7.3 такого класса нет, redirect обрабатывает `com.vk.id.internal.auth.RedirectUriReceiverActivity` (`vk54841027://vk.ru`). Лишний exported-фильтр конкурировал за redirect и мог ломать возврат из VK ID.
+- Huawei: `java.util.Base64.getUrlEncoder` (API 26) заменён на `android.util.Base64` — вход падал на Android 6–7 (`minSdk 23`).
+- «Диагностика входа» скрыта в release (`BuildConfig.DEBUG`): экран позволял перезаписать client id/secret.
+- `Log.d` с `userID` пишется только в debug.
+- Исправлен формат `vkid_login_failed`, добавлен en-перевод `vkid_id_token_missing`, `@SuppressLint("MissingPermission")` для `lastKnownLocation`.
+- `assembleDebug`/`assembleRelease`/`lintDebug`/`lintRelease` ✅, тесты **67/67** ✅, release подписан `CN=LifePet`.
+
+**Осталось (вне кода):**
+- Сменить пароль БД `u2348486_smock` в панели хостинга (был в публичном `pyc`).
+- Считать хэши паролей скомпрометированными → принудительный сброс паролей пользователей.
+- Выпустить валидный TLS-сертификат (Let's Encrypt): без него release-вход в Auth API невозможен.
+- По желанию: R8 (`minifyEnabled true`) и `FLAG_SECURE` на экранах входа.

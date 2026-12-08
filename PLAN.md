@@ -40,7 +40,7 @@
 - Токены (access/refresh) — только в `EncryptedSharedPreferences` (`auth_secure_prefs`)
 - Экраны: Login, Register, Profile, Change password, Reset password (2 шага),
   gate на старте (сессия → Profile, иначе Login)
-- Провайдеры: email/пароль, VK (токен → `/login/vk/`), Google (нужен Web Client ID,
+- Провайдеры: email/пароль, VK ID (ID token → `/login/vk/`), Google (нужен Web Client ID,
   пока заглушка), Huawei ID — локальный, вне Auth API
 - Смена/сброс пароля отзывают refresh на сервере — приложение очищает сессию и уводит на Login
 - Тесты: `AuthValidationTest`, `ApiErrorsTest`, `AuthApiFlowTest` (MockWebServer) — 60/60
@@ -49,6 +49,9 @@
 - VK ID SDK 2.7.3: Nexus-репозитории в `settings.gradle`, плагин
   `vkid.manifest.placeholders` 1.1.0, `VKID.init` в `VkApplication`,
   вход через `VKID.instance.authorize` + `VKIDAuthCallback`
+- VK ID передаёт на сервер `id_token` (`AccessToken.idToken`) — access token
+  VK ID не подходит для `api.vk.com/method/users.get`; legacy VK SDK
+  по-прежнему шлёт `access_token` в тот же `/login/vk/`
 - Безопасность Huawei: release подписывается `keystore.properties`
   (gitignored), `allowBackup=false`, `MainActivity` не exported,
   `USE_EXACT_ALARM` удалён, trust-all TLS только в debug, явная
@@ -105,6 +108,7 @@
 | 5.1 | **EncryptedSharedPreferences** | ✅ `SecurePreferencesManager` (кэш профиля VK) |
 | 5.2 | **Biometric (отпечаток)** | ✅ `BiometricAuthHelper` — блокировка приложения при старте |
 | 5.3 | **DataStore (вместо SharedPreferences)** | ✅ `DataStoreProvider` — тема и флаг биометрии |
+| 5.4 | **Аудит безопасности (08.12.2026)** | ✅ Закрыты публичные `settings.pyc`/`debug.log`/`DEBUG=True` на сервере, ротирован `SECRET_KEY`, `.htaccess`; в клиенте убран фантомный VKID-redirect, исправлен Huawei Base64, диагностика только в debug. Осталось: сменить пароль БД, сбросить пароли пользователей, валидный TLS. |
 
 ### Фаза 6: Тестирование и CI
 

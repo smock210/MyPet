@@ -27,13 +27,9 @@ interface AuthApi {
     @POST("authApi/login/google/")
     suspend fun loginGoogle(@Body body: GoogleLoginRequest): Response<SocialLoginResponse>
 
-    /** Вход через VK (access token из VK SDK). */
+    /** Вход через VK (ID token из VK ID SDK либо access token legacy VK SDK). */
     @POST("authApi/login/vk/")
     suspend fun loginVk(@Body body: VkLoginRequest): Response<SocialLoginResponse>
-
-    /** Вход через VK ID (access token + user ID из VKID SDK). */
-    @POST("authApi/login/vkid/")
-    suspend fun loginVkid(@Body body: VkidLoginRequest): Response<SocialLoginResponse>
 
     /** Обновление access по refresh (refresh не ротируется). */
     @POST("authApi/token/refresh/")

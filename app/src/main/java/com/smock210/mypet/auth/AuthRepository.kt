@@ -14,7 +14,6 @@ import com.smock210.mypet.auth.network.RegisterResponse
 import com.smock210.mypet.auth.network.TokenStore
 import com.smock210.mypet.auth.network.UserDto
 import com.smock210.mypet.auth.network.VkLoginRequest
-import com.smock210.mypet.auth.network.VkidLoginRequest
 import com.smock210.mypet.security.SecurePreferencesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharedFlow
@@ -101,19 +100,28 @@ class AuthRepository(
         body.user ?: meInternal()
     }
 
-    /** Вход через VK ID: access token + user ID из VKID SDK → наш JWT. */
-    suspend fun loginWithVkid(accessToken: String, userId: String): UserDto = withContext(Dispatchers.IO) {
-        val response = api.loginVkid(VkidLoginRequest(accessToken, userId))
-        if (!response.isSuccessful) throw ApiErrors.from(response)
-        val body = response.body() ?: throw ApiErrors.from(response)
-        val access = body.access
-        val refresh = body.refresh
-        if (access.isNullOrBlank() || refresh.isNullOrBlank()) {
-            throw ApiErrors.from(response)
+    /**
+     * Вход через VK ID: ID token (JWT из `AccessToken.idToken`) → наш JWT.
+     *
+     * VK ID SDK 2.x выдаёт access token для API VK ID (`id.vk.ru`), а не для
+     * `api.vk.com`, поэтому проверять нужно именно `id_token`. `access_token`
+     * передаём как fallback — сервер использует его только для legacy VK SDK.
+     */
+    suspend fun loginWithVkid(accessToken: String?, idToken: String?): UserDto =
+        withContext(Dispatchers.IO) {
+            val response = api.loginVk(
+                VkLoginRequest(access_token = accessToken, id_token = idToken)
+            )
+            if (!response.isSuccessful) throw ApiErrors.from(response)
+            val body = response.body() ?: throw ApiErrors.from(response)
+            val access = body.access
+            val refresh = body.refresh
+            if (access.isNullOrBlank() || refresh.isNullOrBlank()) {
+                throw ApiErrors.from(response)
+            }
+            tokenStore.savePair(access, refresh)
+            body.user ?: meInternal()
         }
-        tokenStore.savePair(access, refresh)
-        body.user ?: meInternal()
-    }
 
     // ---------- Профиль ----------
 

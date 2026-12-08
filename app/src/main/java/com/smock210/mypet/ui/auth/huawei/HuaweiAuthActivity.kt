@@ -19,7 +19,6 @@ import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64 as JavaBase64
 
 /**
  * Вход через Huawei ID (OAuth 2.0 / OpenID Connect, веб-авторизация).
@@ -265,7 +264,12 @@ class HuaweiAuthActivity : AppCompatActivity() {
 
     private fun sha256Base64Url(value: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
-        return JavaBase64.getUrlEncoder().withoutPadding().encodeToString(digest)
+        // android.util.Base64 доступен с API 1; java.util.Base64 требует API 26
+        // (minSdk 23), из-за чего Huawei-вход падал на Android 6–7.
+        return Base64.encodeToString(
+            digest,
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+        )
     }
 
     private fun String.urlEncoded(): String = URLEncoder.encode(this, "UTF-8")

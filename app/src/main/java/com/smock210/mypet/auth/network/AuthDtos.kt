@@ -15,9 +15,17 @@ data class EmailPasswordRequest(val email: String, val password: String)
 
 data class GoogleLoginRequest(val id_token: String)
 
-data class VkLoginRequest(val access_token: String)
-
-data class VkidLoginRequest(val access_token: String, val user_id: String)
+/**
+ * Вход через VK.
+ *
+ * VK ID SDK 2.x отдаёт два токена: `id_token` (JWT, проверяется на сервере
+ * публичным ключом VK) и `access_token` (нужен только legacy VK SDK).
+ * Сервер предпочитает `id_token`; `access_token` уходит как fallback.
+ */
+data class VkLoginRequest(
+    val access_token: String? = null,
+    val id_token: String? = null,
+)
 
 data class RefreshRequest(val refresh: String)
 
