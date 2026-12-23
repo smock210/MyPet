@@ -41,7 +41,7 @@ if (keystorePropsFile.exists()) {
 }
 
 android {
-    compileSdk 35
+    compileSdk 36
     namespace "com.smock210.mypet"
 
     signingConfigs {
@@ -63,7 +63,7 @@ android {
     defaultConfig {
         applicationId "com.smock210.mypet"
         minSdkVersion 23
-        targetSdkVersion 35
+        targetSdkVersion 36
         versionCode 1
         versionName "1.0"
         multiDexEnabled true

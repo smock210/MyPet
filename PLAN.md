@@ -58,6 +58,8 @@
   `network_security_config` (HTTPS + loopback Huawei ID)
 - Журнал и список требований к серверу — `FIX_PLAN.md`, записи от 06.11.2026
   и 26.11.2026
+- Target API 36 (Android 16, требование Google Play с 2026): AGP 8.8.0 → 8.10.1,
+  Gradle 8.10.2 → 8.11.1, compileSdk/targetSdk 36 (23.12.2026)
 
 ---
 

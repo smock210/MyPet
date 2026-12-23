@@ -9,7 +9,7 @@ buildscript {
         maven { url 'https://nexus-external.vkteam.ru/repository/vkid-sdk-android/' }
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.8.0'
+        classpath 'com.android.tools.build:gradle:8.10.1'
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
         // classpath("javax.inject:javax.inject:1") - УДАЛИТЬ (это не нужно здесь)
 

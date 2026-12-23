@@ -867,3 +867,18 @@ java.lang.NoClassDefFoundError: Failed resolution of: Lcom/huawei/hms/utils/Chec
 - Считать хэши паролей скомпрометированными → принудительный сброс паролей пользователей.
 - Выпустить валидный TLS-сертификат (Let's Encrypt): без него release-вход в Auth API невозможен.
 - По желанию: R8 (`minifyEnabled true`) и `FLAG_SECURE` на экранах входа.
+
+### 23.12.2026 — targetSdk 36 (Android 16): требование Google Play
+
+**Задача:** Google Play требует целевой уровень API не ниже 36 (сообщение консоли: текущий `35` должен быть не ниже `36`).
+
+**Что изменено:**
+- `app/build.gradle`: `compileSdk 35 → 36`, `targetSdkVersion 35 → 36`.
+- `build.gradle`: Android Gradle Plugin `8.8.0 → 8.10.1` (поддержка API 36).
+- `gradle/wrapper/gradle-wrapper.properties`: Gradle `8.10.2 → 8.11.1` (минимум для AGP 8.10.1).
+- В локальный Android SDK установлены `platforms;android-36` (rev 2) и `build-tools;36.0.0`.
+- Поведенческие изменения Android 16: edge-to-edge уже действовал при target 35 (opt-out не использовался), фиксированных `screenOrientation` и кастомного `onBackPressed` нет, новых runtime-разрешений не требуется.
+
+**Проверки:** `assembleDebug`, `assembleRelease`, `bundleRelease`, `lintRelease` — ✅, lint **0 ошибок** (124 предупреждения), тесты **67/67**, release APK/AAB подписаны `CN=LifePet` (SHA-256 `d20318…44ff`). `aapt2 dump badging` release APK: `compileSdkVersion=36`, `targetSdkVersion=36`. Свежий AAB: `app/build/outputs/bundle/release/app-release.aab` (копия для загрузки — `app/release/app-release-target36.aab`), APK: `app/build/outputs/apk/release/app-release.apk`.
+
+**Важно (16 КБ страницы, Play):** `libmaps-mobile.so` из Yandex MapKit `4.7.0-lite` имеет `p_align=4096` (не 16 КБ) — Play для target 35+ с 11.2025 требует поддержку 16-КБ страниц. MapKit `4.8+` требует `minSdk 26`; 16-КБ выравнивание есть в `4.42.0-lite`/`4.45.0-lite` (обе minSdk 26). Для публикации понадобится поднять `minSdk 23 → 26` и обновить MapKit (отдельный этап с проверкой карты).
