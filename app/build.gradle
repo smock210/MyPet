@@ -62,7 +62,7 @@ android {
 
     defaultConfig {
         applicationId "com.smock210.mypet"
-        minSdkVersion 23
+        minSdkVersion 26
         targetSdkVersion 36
         versionCode 1
         versionName "1.0"
@@ -222,10 +222,13 @@ dependencies {
     // устройствах без Google Play Services. lite-версия: карта, трафик,
     // геопозиция. Поиск адресов — системный Geocoder, маршруты — открытием
     // Яндекс.Карт по ссылке, поэтому платные модули не нужны.
-    // Версия 4.7.0 — последняя с minSdk 23 (в 4.8+ MapKit требует 26).
+    // Версия 4.7.0 была последней с minSdk 23. Перешли на 4.19.0-lite:
+    // minSdk 26 и 16-КБ выравнивание libmaps-mobile.so (требование Google Play
+    // для target 35+; в 4.7.0–4.10.0 ELF выровнен по 4 КБ). Более новые
+    // 4.22+ собраны под Java 21 (class major 65) и несовместимы с Kotlin 1.9.
     // Транзитивно тянет play-services-location (нужен самому MapKit),
     // прямых зависимостей от GMS в коде больше нет.
-    implementation 'com.yandex.android:maps.mobile:4.7.0-lite'
+    implementation 'com.yandex.android:maps.mobile:4.19.0-lite'
 
     // Room - обновлено для SDK 35 (используются только runtime/ktx/testing)
     def room_version = '2.6.1'

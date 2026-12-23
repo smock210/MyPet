@@ -45,7 +45,7 @@
 | Kotlin Gradle Plugin | `1.9.24` |
 | Gradle | `8.11.1` |
 | compileSdk / targetSdk | `36` |
-| minSdk | `23` |
+| minSdk | `26` |
 | Java | `11` |
 | Material Components | `1.12.0` (темы на Material 3 + Dynamic Color) |
 | SplashScreen | `1.0.1` |
@@ -157,7 +157,7 @@ MyPet-master/
 16. **Auth API — блокеры на сервере (06.11.2026)**: TLS-сертификат самоподписанный и просрочен (27.10.2025), SAN только `www.` → в debug временно включён `AUTH_INSECURE_DEBUG_TLS`; `GOOGLE_CLIENT_ID` на сервере — плейсхолдер (Google-вход вернёт `401`); эндпоинта Huawei нет; письма сброса не уходят (`EMAIL_BACKEND=console`, только `debug_code`). Подробно — `FIX_PLAN.md`, запись 06.11.2026.
 17. **Huawei security (26.11.2026)**: предупреждение на устройстве Huawei → release подписан release-ключом, `allowBackup=false`, `MainActivity exported=false`, `USE_EXACT_ALARM` убран, trust-all TLS только в debug. Sideload-APK всё равно может показывать предупреждение; полностью — только через AppGallery. Release-вход в Auth API требует валидного TLS-сертификата сервера. Подробно — `FIX_PLAN.md`, запись 26.11.2026.
 18. **Аудит безопасности (08.12.2026)**: на сервере публично отдавались `settings.pyc` (`SECRET_KEY`, пароль БД), `debug.log` (хэши паролей, email, refresh-токены) и работал `DEBUG=True` (код сброса пароля в ответе). Исправлено: `DEBUG=False`, ротация `SECRET_KEY`, консольный лог, `.htaccess`, удаление файлов; привязка по email — только при `email_verified is True`. В клиенте: удалён несуществующий `VKIDRedirectActivity` (SDK сам ловит `vk54841027://vk.ru`), Huawei Base64 совместим с API 23, диагностика и userID-лог только в debug. Осталось: сменить пароль БД, сбросить пароли пользователей, валидный TLS. Подробно — `FIX_PLAN.md`, запись 08.12.2026.
-19. **Target API 36 (23.12.2026)**: подняты `compileSdk`/`targetSdk` до 36, AGP 8.10.1, Gradle 8.11.1; release APK/AAB собраны и подписаны. Для Play остаётся риск 16 КБ страниц: Yandex MapKit 4.7.0-lite даёт `libmaps-mobile.so` с `p_align=4096`; нужен MapKit 4.42+/4.45+ и `minSdk 26`. Подробно — `FIX_PLAN.md`, запись 23.12.2026.
+19. **Target API 36 (23.12.2026)**: подняты `compileSdk`/`targetSdk` до 36, AGP 8.10.1, Gradle 8.11.1; release APK/AAB собраны и подписаны. Yandex MapKit `4.7.0-lite → 4.19.0-lite` (16-КБ выравнивание `libmaps-mobile.so`), `minSdk 23 → 26`. В более новых MapKit 4.22+ классы собраны под Java 21 (class major 65) и требуют Kotlin 2.x — остаёмся на 4.19.0-lite. Подробно — `FIX_PLAN.md`, запись 23.12.2026.
 14. ~~Тест миграции Room не написан~~ — **исправлено**: `MigrationTest.kt` (3 теста) прогоняет `MIGRATION_4_5` и `MIGRATION_5_6` вручную через `SupportSQLiteOpenHelper`, без `exportSchema = true`.
 
 ---

@@ -881,4 +881,11 @@ java.lang.NoClassDefFoundError: Failed resolution of: Lcom/huawei/hms/utils/Chec
 
 **Проверки:** `assembleDebug`, `assembleRelease`, `bundleRelease`, `lintRelease` — ✅, lint **0 ошибок** (124 предупреждения), тесты **67/67**, release APK/AAB подписаны `CN=LifePet` (SHA-256 `d20318…44ff`). `aapt2 dump badging` release APK: `compileSdkVersion=36`, `targetSdkVersion=36`. Свежий AAB: `app/build/outputs/bundle/release/app-release.aab` (копия для загрузки — `app/release/app-release-target36.aab`), APK: `app/build/outputs/apk/release/app-release.apk`.
 
-**Важно (16 КБ страницы, Play):** `libmaps-mobile.so` из Yandex MapKit `4.7.0-lite` имеет `p_align=4096` (не 16 КБ) — Play для target 35+ с 11.2025 требует поддержку 16-КБ страниц. MapKit `4.8+` требует `minSdk 26`; 16-КБ выравнивание есть в `4.42.0-lite`/`4.45.0-lite` (обе minSdk 26). Для публикации понадобится поднять `minSdk 23 → 26` и обновить MapKit (отдельный этап с проверкой карты).
+**Важно (16 КБ страницы, Play):** `libmaps-mobile.so` из Yandex MapKit `4.7.0-lite` имеет `p_align=4096` (не 16 КБ) — Play для target 35+ с 11.2025 требует поддержку 16-КБ страниц.
+
+**Дополнение (23.12.2026) — MapKit и 16 КБ:**
+- `app/build.gradle`: Yandex MapKit `4.7.0-lite → 4.19.0-lite` (Maven Central), `minSdkVersion 23 → 26`.
+- В `4.19.0-lite` `libmaps-mobile.so` (все ABI) выровнен по `p_align=0x4000` (16 КБ); проверено по всем `.so` в APK — все 12 библиотек `OK16K`.
+- Версии MapKit `4.22+` (включая `4.42/4.45`) собраны под Java 21 (class major 65) и тянут kotlin-stdlib 2.1 — с Kotlin `1.9.24` сборка падает (`incompatible version of Kotlin`). Поэтому выбрана `4.19.0-lite` (class major 52, совместима с Kotlin 1.9).
+- Проверки: `assembleDebug`, `testDebugUnitTest` 67/67, `assembleRelease`, `bundleRelease`, `lintRelease` — без ошибок; release APK/AAB пересобраны и подписаны `CN=LifePet`.
+- Влияние на устройства: приложение теперь требует Android 8.0+ (API 26). Код с `Build.VERSION.SDK_INT` < 26 можно позже почистить (lint `ObsoleteSdkInt`).

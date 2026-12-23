@@ -60,6 +60,8 @@
   и 26.11.2026
 - Target API 36 (Android 16, требование Google Play с 2026): AGP 8.8.0 → 8.10.1,
   Gradle 8.10.2 → 8.11.1, compileSdk/targetSdk 36 (23.12.2026)
+- 16-КБ страницы памяти (требование Play для target 35+): Yandex MapKit
+  4.7.0-lite → 4.19.0-lite, minSdk 23 → 26 (23.12.2026)
 
 ---
 
