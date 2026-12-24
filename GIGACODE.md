@@ -41,9 +41,9 @@
 
 | Зависимость | Версия |
 |---|---|
-| Android Gradle Plugin | `8.10.1` |
+| Android Gradle Plugin | `8.13.2` |
 | Kotlin Gradle Plugin | `1.9.24` |
-| Gradle | `8.11.1` |
+| Gradle | `8.13` |
 | compileSdk / targetSdk | `36` |
 | minSdk | `26` |
 | Java | `11` |

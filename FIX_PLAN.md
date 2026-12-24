@@ -889,3 +889,10 @@ java.lang.NoClassDefFoundError: Failed resolution of: Lcom/huawei/hms/utils/Chec
 - Версии MapKit `4.22+` (включая `4.42/4.45`) собраны под Java 21 (class major 65) и тянут kotlin-stdlib 2.1 — с Kotlin `1.9.24` сборка падает (`incompatible version of Kotlin`). Поэтому выбрана `4.19.0-lite` (class major 52, совместима с Kotlin 1.9).
 - Проверки: `assembleDebug`, `testDebugUnitTest` 67/67, `assembleRelease`, `bundleRelease`, `lintRelease` — без ошибок; release APK/AAB пересобраны и подписаны `CN=LifePet`.
 - Влияние на устройства: приложение теперь требует Android 8.0+ (API 26). Код с `Build.VERSION.SDK_INT` < 26 можно позже почистить (lint `ObsoleteSdkInt`).
+
+
+### 24.12.2026 — релиз 1.1 (versionCode 2)
+
+- `app/build.gradle`: `versionCode 1 → 2`, `versionName "1.0" → "1.1"` — Google Play отклонял загрузку («Код версии 1 уже использован»), т.к. менялся только `versionName`.
+- AGP `8.10.1 → 8.13.2`, Gradle `8.11.1 → 8.13` (обновление через Android Studio, сборка проверена).
+- Release AAB/APK пересобраны и подписаны `CN=LifePet`: `versionCode=2`, `versionName=1.1`, `minSdk=26`, `targetSdk=36`. Копии — `app/release/app-release-target36.aab` и `app-release-target36.apk`.
